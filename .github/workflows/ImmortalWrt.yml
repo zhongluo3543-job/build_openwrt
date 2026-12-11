@@ -53,6 +53,15 @@ jobs:
           cd ${wrtdir}
           cp ${ffdir}/scripts/immortalwrt/config.seed .config
           make defconfig
+          required='CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_luci-app-honk=y
+CONFIG_PACKAGE_kmod-brcmfmac=y
+CONFIG_BRCMFMAC_SDIO=y
+CONFIG_PACKAGE_cypress-firmware-43455-sdio=y
+CONFIG_PACKAGE_kmod-rtw88-8821cu=y'
+          while IFS= read -r item; do
+            grep -qxF "$item" .config || { echo "缺少必需配置: $item" >&2; exit 1; }
+          done <<< "$required"
         '
 
     - name: 压缩编译目录
