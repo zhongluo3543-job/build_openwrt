@@ -9,20 +9,22 @@ defaults:
 jobs:
   build:
     runs-on: [self-hosted, Linux, X64, hkhc664174]
+    timeout-minutes: 720
 
     env:
       DEBIAN_FRONTEND: noninteractive
       build_success: ""
 
     steps:
-    - if: github.event.repository.owner.id == github.event.sender.id
-      name: 显示系统信息
+    - name: 显示系统信息
       run: |
         echo -e "💬 Server information \n"
         echo -e "💻 Server running on Ubuntu: [ Release: $(cat /etc/os-release | grep VERSION_CODENAME | cut -d '=' -f2) / Host: $(arch) ] \n"
-        echo -e "🧮 Server CPU configuration information: \n$(cat /proc/cpuinfo | grep name | cut -f2 -d: | uniq -c) \n"
+        echo -e "🧮 Server CPU configuration information: \n$(lscpu) \n"
+        echo -e "🧵 Available build threads: $(nproc) \n"
         echo -e "💾 Server memory usage: \n$(free -h) \n"
-        echo -e "🗃️ Server space usag: \n$(df -hT ${{ github.workspace }}) \n"
+        echo -e "🗃️ Server space usage: \n$(df -hT ${{ github.workspace }}) \n"
+        echo -e "📦 Docker resources (if available): \n$(docker info --format 'CPUs={{.NCPU}} Memory={{.MemTotal}}' 2>/dev/null || true) \n"
 
     - name: 检出代码
       uses: actions/checkout@v6
@@ -54,10 +56,17 @@ jobs:
         '
 
     - name: 缓存
+      id: build-cache
       uses: HiGarfield/cachewrtbuild@main
       with:
-        mixkey: immortalwrt
+        mixkey: immortalwrt-n1
         prefix: ${{ env.workdir_host }}/openwrt
+        toolchain: true
+        skip: true
+        ccache: true
+
+    - name: 检查缓存命中情况
+      run: echo "ImmortalWrt build cache hit: ${{ steps.build-cache.outputs.hit }}"
 
     - name: 开始编译 ImmortalWrt
       run: |
