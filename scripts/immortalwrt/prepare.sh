@@ -14,8 +14,8 @@ git config --global user.email "41898282+github-actions[bot]@users.noreply.githu
 git config --global core.abbrev auto
 
 
-p "修改时区为上海"
-sudo ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+p "使用上海时区"
+export TZ="Asia/Shanghai"
 
 p "获取基础变量"
 build_date=$(date +%Y.%m.%d)
