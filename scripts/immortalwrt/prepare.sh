@@ -210,6 +210,14 @@ rm -f profiles.json
 
 p "复制自定义文件目录"
 cp -rf ${ffdir}/files ./files
+
+p "AP6255 NVRAM 校准文件"
+mkdir -p ./files/lib/firmware/brcm
+curl -fsSL --retry 3 --retry-delay 2 \
+  https://raw.githubusercontent.com/armbian/firmware/5c2a0a4b2f438a2dcb60720face971d263286d8b/nvram_ap6255.txt \
+  | sed '/^macaddr=/d' > ./files/lib/firmware/brcm/brcmfmac43455-sdio.txt
+test -s ./files/lib/firmware/brcm/brcmfmac43455-sdio.txt
+
 mkdir -p ./files/etc/uci-defaults
 cp -f ${ffdir}/scripts/immortalwrt/zzz-default-settings ./files/etc/uci-defaults/
 p "banner"
