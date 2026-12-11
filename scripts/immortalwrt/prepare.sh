@@ -18,7 +18,11 @@ sudo ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 
 p "获取基础变量"
 build_date=$(date +%Y.%m.%d)
-latest_release=$(curl -s https://github.com/immortalwrt/immortalwrt/tags | grep -Po "v[0-9\.]+-*r*c*[0-9]*(?=\.tar\.gz)" | sed -n '/25.12/p' | sed -n 1p | sed 's/v//g')
+latest_tag=$(curl -fsSL --retry 3 --retry-delay 2 https://api.github.com/repos/immortalwrt/immortalwrt/releases/latest | jq -er 'select(.draft == false and .prerelease == false) | .tag_name')
+case "$latest_tag" in
+  v[0-9]*) latest_release="${latest_tag#v}" ;;
+  *) echo "无法解析 ImmortalWrt 最新稳定版标签: $latest_tag" >&2; exit 1 ;;
+esac
 . set_env "build_date" "${build_date}"
 . set_env "latest_release" "${latest_release}"
 
@@ -45,6 +49,7 @@ clone master ${v2ray_geodata_repo} ${otherdir}/v2ray_geodata &
 clone main ${amlogic_repo} ${otherdir}/amlogic &
 clone main ${podman_repo} ${otherdir}/podman &
 clone master ${openwrt_add_repo} ${otherdir}/openwrt-add &
+clone master https://github.com/kenzok8/small ${otherdir}/honk-feed &
 wait && sync
 
 p "一些调整"
@@ -156,23 +161,16 @@ cp -rf ${otherdir}/openwrt-add/legacy/openwrt_pkgs/coremark ./feeds/packages/uti
 p "替换 sing-box"
 rm -rf ./feeds/packages/net/sing-box/*
 wget https://github.com/coolsnowwolf/packages/raw/refs/heads/master/net/sing-box/Makefile -O ./feeds/packages/net/sing-box/Makefile
-p "v2rayA"
+p "移除重复代理平台集成"
 rm -rf ./feeds/luci/applications/luci-app-v2raya ./feeds/packages/net/v2raya
-cp -rf ${otherdir}/imm_luci_ma/applications/luci-app-v2raya ./feeds/luci/applications/luci-app-v2raya
-cp -rf ${otherdir}/imm_pkg_ma/net/v2raya ./feeds/packages/net/v2raya
-p "Passwall & OpenWrt-momo"
 rm -rf ./feeds/luci/applications/luci-app-passwall
-rm -rf ./feeds/packages/lang/lua-neturl
-rm -rf ./feeds/packages/net/{chinadns-ng,dns2socks,dns2tcp,hysteria,ipt2socks,microsocks,redsocks2,shadow-tls,shadowsocks-rust,simple-obfs,tcping,trojan,trojan-plus,tuic-client,v2ray-core,v2ray-plugin,xray-core,xray-plugin}
-cp -rf ${otherdir}/openwrt-add/legacy/openwrt_helloworld ./package/add/
-rm -rf ./package/add/openwrt_helloworld/{v2ray-geodata,luci-app-ssr-plus}
-sed -i '/select PACKAGE_geoview/{n;s/default n/default y/;}' ./package/add/openwrt_helloworld/luci-app-passwall/Makefile
-sed -i '/#dde2ff/d;/#2c323c/d' ./package/add/openwrt_helloworld/luci-app-passwall/luasrc/view/passwall/global/status.htm
-p "OpenWrt-nikki"
-rm -rf ./package/add/openwrt_helloworld/{mihomo-alpha,mihomo-meta}
-cp -rf ${otherdir}/openwrt-add/apps/OpenWrt-mihomo ./package/add/luci-app-nikki
-rm -rf ./package/add/luci-app-nikki/mihomo-alpha
-sed -i '/mihomo-alpha/d' ./package/add/luci-app-nikki/mihomo-meta/Makefile
+rm -rf ./package/add/openwrt_helloworld
+rm -rf ./package/add/luci-app-nikki
+
+p "Honk 核心与 LuCI"
+mkdir -p ./package/add
+cp -rf ${otherdir}/honk-feed/honk ./package/add/
+cp -rf ${otherdir}/honk-feed/luci-app-honk ./package/add/
 
 p "MosDNS"
 rm -rf ./feeds/packages/net/{v2ray-geodata,mosdns}
