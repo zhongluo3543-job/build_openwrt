@@ -8,7 +8,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: "ubuntu-24.04"
+    runs-on: [self-hosted, Linux, X64]
 
     env:
       DEBIAN_FRONTEND: noninteractive
@@ -23,18 +23,6 @@ jobs:
         echo -e "🧮 Server CPU configuration information: \n$(cat /proc/cpuinfo | grep name | cut -f2 -d: | uniq -c) \n"
         echo -e "💾 Server memory usage: \n$(free -h) \n"
         echo -e "🗃️ Server space usag: \n$(df -hT ${{ github.workspace }}) \n"
-
-    - name: 准备可用空间
-      uses: AdityaGarg8/remove-unwanted-software@v5
-      with:
-        remove-dotnet: true
-        remove-android: true
-        remove-haskell: true
-        remove-codeql: true
-        remove-docker-images: true
-        remove-large-packages: true
-        remove-cached-tools: true
-        remove-swapfile: true
 
     - name: 检出代码
       uses: actions/checkout@v6
@@ -66,22 +54,6 @@ jobs:
           test -s "${wrtdir}/files/lib/firmware/brcm/brcmfmac43455-sdio.txt"
         '
 
-    - name: 压缩编译目录
-      run: |
-        d '
-          cd ${workdir}
-          cp -r ${ffdir} ${wrtdir}/
-          tar -cf - $(basename ${wrtdir})/ | zstd -19 -T0 > wrt_end.tar.zst
-          rm -rf ${wrtdir}/$(basename ${ffdir})
-        '
-
-    - name: 上传编译目录
-      uses: actions/upload-artifact@main
-      with:
-        name: wrt_end
-        path: ${{ env.workdir_host }}/wrt_end.tar.zst
-        compression-level: 0
-
     - name: 缓存
       uses: HiGarfield/cachewrtbuild@main
       with:
@@ -93,19 +65,18 @@ jobs:
         d '
           cd ${wrtdir}
           p "开始下载"
-          make download -j$(($(nproc) + 1))
+          make download -j$(nproc)
           p "开始编译"
-          make -j$(($(nproc) + 1))
-          if [ $? -ne 0 ]; then
-            p "！！编译失败！！开启单线程"
-            make -j1 V=s
-          else
+          if make -j$(nproc); then
             p "编译成功"
             . set_env build_success "true"
+          else
+            p "并行编译失败，保留日志并终止；请根据错误定位，不进行耗时的全量单线程重编" >&2
+            exit 1
           fi
 
           p "打包日志"
-          tar -cf - logs/ | zstd -19 -T0 > "${workdir}/logs_immortalwrt.tar.zst"
+          tar -cf - logs/ | zstd -3 -T0 > "${workdir}/logs_immortalwrt.tar.zst"
 
           [ "${build_success}" == "true" ] || exit 1
         '
