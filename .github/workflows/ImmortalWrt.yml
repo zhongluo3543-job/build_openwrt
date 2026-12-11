@@ -1,6 +1,6 @@
 name: ImmortalWrt
 
-"on":
+on:
   workflow_dispatch:
 defaults:
   run:
