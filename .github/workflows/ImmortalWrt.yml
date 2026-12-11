@@ -61,7 +61,6 @@ jobs:
         mixkey: immortalwrt-n1
         prefix: ${{ env.workdir_host }}/openwrt
         toolchain: true
-        skip: true
         ccache: true
 
     - name: 检查缓存命中情况
@@ -72,20 +71,43 @@ jobs:
       run: |
         d '
           cd ${wrtdir}
-          p "开始下载"
-          make download -j$(nproc)
-          p "开始编译"
-          if make -j$(nproc); then
-            p "编译成功"
-            . set_env build_success "true"
-          else
-            p "并行编译失败；先保存日志，不进行耗时的全量单线程重编" >&2
+          THREADS=$(($(nproc) + 1))
+          p "可用线程: $(nproc)，下载并行线程: ${THREADS}，编译并行线程: ${THREADS}"
+
+          compile_status=0
+
+          p "开始下载源码包"
+          if ! make download -j${THREADS}; then
+            p "下载阶段失败" >&2
+            compile_status=1
           fi
 
-          p "打包日志"
-          tar -cf - logs/ | zstd -3 -T0 > "${workdir}/logs_immortalwrt.tar.zst"
+          if [ "${compile_status}" -eq 0 ]; then
+            p "开始并行编译"
+            if make -j${THREADS}; then
+              p "并行编译成功"
+              . set_env build_success "true"
+            else
+              p "并行编译失败，尝试单线程详细日志续编"
+              if make -j1 V=s; then
+                p "单线程续编成功"
+                . set_env build_success "true"
+              else
+                p "单线程续编仍然失败" >&2
+                compile_status=1
+              fi
+            fi
+          fi
 
-          [ "${build_success}" == "true" ] || exit 1
+          p "打包编译日志"
+          mkdir -p logs
+          if command -v zstd >/dev/null 2>&1; then
+            tar -cf - logs/ | zstd -3 -T0 > "${workdir}/logs_immortalwrt.tar.zst"
+          else
+            tar -czf "${workdir}/logs_immortalwrt.tar.gz" logs/
+          fi
+
+          [ "${compile_status}" -eq 0 ] && [ "${build_success}" == "true" ]
         '
 
         p "打印剩余空间"
