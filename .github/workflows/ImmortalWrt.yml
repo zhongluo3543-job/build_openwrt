@@ -1,7 +1,7 @@
 name: ImmortalWrt
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
 defaults:
   run:
     shell: bash
@@ -156,3 +156,20 @@ CONFIG_PACKAGE_rtl8821ce-firmware=y"
         name: firmware
         path: ${{ env.workdir_host }}/artifact/*.zip
         compression-level: 0
+
+    - if: env.build_success == 'true'
+      name: 发布 ImmortalWrt 固件到 GitHub Releases
+      uses: ncipollo/release-action@main
+      env:
+        GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+      with:
+        tag: ImmortalWrt-${{ env.build_date }}
+        name: ImmortalWrt N1 ${{ env.build_date }}
+        allowUpdates: true
+        replacesArtifacts: true
+        artifacts: ${{ env.workdir_host }}/artifact/*.zip
+        body: |
+          Phicomm N1 (Amlogic S905D) ImmortalWrt 固件。
+
+          固件版本：${{ env.latest_release }}
+          构建日期：${{ env.build_date }}
