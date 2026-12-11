@@ -33,6 +33,8 @@ esac
 
 p "克隆 immortalwrt 到 ${workdir}/openwrt"
 . set_env "wrtdir" "${workdir}/openwrt"
+# self-hosted runner 使用持久磁盘；清理源码树，避免旧源码污染本次构建。
+rm -rf "${wrtdir}" "${workdir}/other"
 umask 0022
 clone "v${latest_release}" ${immortalwrt_repo} ${wrtdir}
 pushd ${wrtdir}
