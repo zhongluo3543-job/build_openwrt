@@ -1,5 +1,3 @@
-sudo timedatectl set-timezone 'Asia/Shanghai'
-
 echo "创建快捷命令"
 bin_host="${HOME}/bin_host"
 mkdir -p $bin_host
@@ -106,10 +104,12 @@ df -h
 
 p "准备编译容器"
 . set_env "workdir" "/ci"  # 必须使用 . set_env ，否则变量不会在当前 shell 生效
-. set_env "workdir_host" "/mnt${workdir}"
+. set_env "workdir_host" "${HOME}/ci"
 . set_env "ffdir" "${workdir}/ffos"
 
-sudo mkdir -p ${workdir_host} && sudo chown -R runner:runner ${workdir_host}
+mkdir -p "${workdir_host}"
+# 容器内 runner UID 与宿主机不同，使用可写工作根目录避免 sudo/chown 依赖。
+chmod 0777 "${workdir_host}"
 
 # tail -f /dev/null: 保持容器运行
 GH_ENV_DIR=$(dirname "$GITHUB_ENV")
