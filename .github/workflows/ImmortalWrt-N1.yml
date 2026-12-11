@@ -1,0 +1,149 @@
+name: ImmortalWrt N1
+
+on: [workflow_dispatch]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ["self-hosted", "Linux", "X64", "hkhc664174"]
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      build_success: ""
+
+    steps:
+      - name: 显示系统信息
+        run: |
+          echo -e "💬 Server information \n"
+          echo -e "💻 Server running on Ubuntu: [ Release: $(cat /etc/os-release | grep VERSION_CODENAME | cut -d '=' -f2) / Host: $(arch) ] \n"
+          echo -e "🧮 Server CPU configuration information: \n$(lscpu) \n"
+          echo -e "🧵 Available build threads: $(nproc) \n"
+          echo -e "💾 Server memory usage: \n$(free -h) \n"
+          echo -e "🗃️ Server space usage: \n$(df -hT ${{ github.workspace }}) \n"
+          echo -e "📦 Docker resources (if available): \n$(docker info --format 'CPUs={{.NCPU}} Memory={{.MemTotal}}' 2>/dev/null || true) \n"
+
+      - name: 检出代码
+        uses: actions/checkout@v6
+
+      - name: 准备容器 ( init.sh )
+        run: bash scripts/init.sh
+
+      - name: 准备源码 ( prepare.sh )
+        run: d "cd ${ffdir} && bash scripts/immortalwrt/prepare.sh"
+
+      - name: 准备编译
+        run: |
+          d '
+            p "展开配置"
+            cd ${wrtdir}
+            cp ${ffdir}/scripts/immortalwrt/config.seed .config
+            make defconfig
+            for item in \
+              "CONFIG_PACKAGE_honk=y" \
+              "CONFIG_PACKAGE_luci-app-honk=y" \
+              "CONFIG_PACKAGE_kmod-brcmfmac=y" \
+              "CONFIG_BRCMFMAC_SDIO=y" \
+              "CONFIG_PACKAGE_cypress-firmware-43455-sdio=y" \
+              "CONFIG_PACKAGE_kmod-rtw88-8821cu=y" \
+              "CONFIG_PACKAGE_rtl8821ce-firmware=y"; do
+              grep -qxF "$item" .config || { echo "缺少必需配置: $item" >&2; exit 1; }
+            done
+            test -s "${wrtdir}/files/lib/firmware/brcm/brcmfmac43455-sdio.txt"
+          '
+
+      - name: 缓存
+        id: build-cache
+        uses: HiGarfield/cachewrtbuild@main
+        with:
+          mixkey: immortalwrt-n1
+          prefix: ${{ env.workdir_host }}/openwrt
+          toolchain: true
+          skip: true
+          ccache: true
+
+      - name: 检查缓存命中情况
+        run: echo "ImmortalWrt build cache hit: ${{ steps.build-cache.outputs.hit }}"
+
+      - name: 开始编译 ImmortalWrt
+        run: |
+          d '
+            cd ${wrtdir}
+            p "开始下载"
+            make download -j$(nproc)
+            p "开始编译"
+            if make -j$(nproc); then
+              p "编译成功"
+              . set_env build_success "true"
+            else
+              p "并行编译失败；先保存日志，不进行耗时的全量单线程重编" >&2
+            fi
+            p "打包日志"
+            tar -cf - logs/ | zstd -3 -T0 > "${workdir}/logs_immortalwrt.tar.zst"
+            [ "${build_success}" == "true" ] || exit 1
+          '
+          p "打印剩余空间"
+          df -h
+
+      - name: 上传日志文件
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: logs
+          path: ${{ env.workdir_host }}/logs_immortalwrt.tar.zst
+          compression-level: 0
+
+      - name: 打包固件
+        if: ${{ env.build_success == 'true' }}
+        uses: ffuqiangg/amlogic-s9xxx-openwrt@main
+        with:
+          openwrt_path: ${{ env.workdir_host }}/openwrt/bin/targets/*/*/*rootfs.tar.gz
+          openwrt_board: s905d
+          kernel_repo: ffuqiangg/kernel_${{ env.current_version }}.y
+          openwrt_kernel: ${{ env.kernel_version }}
+          kernel_usage: stable
+          auto_kernel: false
+          openwrt_ip: 192.168.1.99
+          build_date: ${{ env.build_date }}
+
+      - name: 整理文件
+        if: ${{ env.build_success == 'true' }}
+        run: |
+          p "将原始固件移动到工作目录"
+          cd ${{ env.workdir_host }}
+          rm -rf ./artifact/
+          mkdir -p ./artifact/
+          cp ${{ env.PACKAGED_OUTPUTPATH }}/*.img.gz ./artifact/
+          d '
+            p "重新打包固件"
+            cd ${workdir}/artifact/
+            7z a -tzip N1-ImmortalWrt-${{ env.latest_release }}-${{ env.build_date }}.zip *.img.gz
+          '
+          p "打印剩余空间"
+          df -h
+
+      - name: 上传固件
+        if: ${{ env.build_success == 'true' }}
+        uses: actions/upload-artifact@main
+        with:
+          name: firmware
+          path: ${{ env.workdir_host }}/artifact/*.zip
+          compression-level: 0
+
+      - name: 发布 ImmortalWrt 固件到 GitHub Releases
+        if: ${{ env.build_success == 'true' }}
+        uses: ncipollo/release-action@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+        with:
+          tag: ImmortalWrt-${{ env.build_date }}
+          name: ImmortalWrt N1 ${{ env.build_date }}
+          allowUpdates: true
+          replacesArtifacts: true
+          artifacts: ${{ env.workdir_host }}/artifact/*.zip
+          body: |
+            Phicomm N1 (Amlogic S905D) ImmortalWrt 固件。
+
+            固件版本：${{ env.latest_release }}
+            构建日期：${{ env.build_date }}
