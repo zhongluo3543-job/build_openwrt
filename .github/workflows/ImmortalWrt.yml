@@ -71,8 +71,7 @@ jobs:
             p "编译成功"
             . set_env build_success "true"
           else
-            p "并行编译失败，保留日志并终止；请根据错误定位，不进行耗时的全量单线程重编" >&2
-            exit 1
+            p "并行编译失败；先保存日志，不进行耗时的全量单线程重编" >&2
           fi
 
           p "打包日志"
@@ -84,7 +83,8 @@ jobs:
         p "打印剩余空间"
         df -h
 
-    - name: 上传日志文件
+    - if: always()
+      name: 上传日志文件
       uses: actions/upload-artifact@main
       with:
         name: logs
