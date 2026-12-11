@@ -57,13 +57,16 @@ clone main ${amlogic_repo} ${otherdir}/amlogic & pid4=$!
 clone main ${podman_repo} ${otherdir}/podman & pid5=$!
 clone master ${openwrt_add_repo} ${otherdir}/openwrt-add & pid6=$!
 clone master https://github.com/kenzok8/small ${otherdir}/honk-feed & pid7=$!
-wait "$pid1"
-wait "$pid2"
-wait "$pid3"
-wait "$pid4"
-wait "$pid5"
-wait "$pid6"
-wait "$pid7"
+clone_status=0
+for pid in "$pid1" "$pid2" "$pid3" "$pid4" "$pid5" "$pid6" "$pid7"; do
+  if ! wait "$pid"; then
+    clone_status=1
+  fi
+done
+if [ "$clone_status" -ne 0 ]; then
+  echo "一个或多个依赖仓库克隆失败，停止准备流程。" >&2
+  exit 1
+fi
 sync
 
 p "一些调整"
