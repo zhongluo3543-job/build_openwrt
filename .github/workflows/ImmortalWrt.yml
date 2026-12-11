@@ -2,7 +2,6 @@ name: ImmortalWrt
 
 on:
   workflow_dispatch:
-  
 defaults:
   run:
     shell: bash
@@ -10,7 +9,7 @@ defaults:
 jobs:
   build:
     runs-on: [self-hosted, Linux, X64, hkhc664174]
-    timeout-minutes: 720
+    timeout-minutes: 360
 
     env:
       DEBIAN_FRONTEND: noninteractive
