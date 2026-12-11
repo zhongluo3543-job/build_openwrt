@@ -18,10 +18,14 @@ sudo ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 
 p "获取基础变量"
 build_date=$(date +%Y.%m.%d)
-latest_tag=$(curl -fsSL --retry 3 --retry-delay 2 https://api.github.com/repos/immortalwrt/immortalwrt/releases/latest | jq -er 'select(.draft == false and .prerelease == false) | .tag_name')
+# 上游 immortalwrt/immortalwrt 不发布 GitHub Releases，稳定版本以版本标签为准。
+latest_tag=$(git ls-remote --tags --refs "${immortalwrt_repo}" 'v[0-9]*' \
+  | awk -F/ '{print $NF}' \
+  | sort -V \
+  | tail -n 1)
 case "$latest_tag" in
   v[0-9]*) latest_release="${latest_tag#v}" ;;
-  *) echo "无法解析 ImmortalWrt 最新稳定版标签: $latest_tag" >&2; exit 1 ;;
+  *) echo "无法获取 ImmortalWrt 最新稳定版标签，请检查上游 tags: $latest_tag" >&2; exit 1 ;;
 esac
 . set_env "build_date" "${build_date}"
 . set_env "latest_release" "${latest_release}"
