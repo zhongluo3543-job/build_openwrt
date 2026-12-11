@@ -64,7 +64,8 @@ jobs:
           ccache: true
 
       - name: 检查缓存命中情况
-        run: echo "ImmortalWrt build cache hit: ${{ steps.build-cache.outputs.hit }}"
+        run: |
+          echo "ImmortalWrt build cache hit: ${{ steps.build-cache.outputs.hit }}"
 
       - name: 开始编译 ImmortalWrt
         run: |
