@@ -63,6 +63,7 @@ CONFIG_PACKAGE_rtl8821ce-firmware=y"
           while IFS= read -r item; do
             grep -qxF "$item" .config || { echo "缺少必需配置: $item" >&2; exit 1; }
           done <<< "$required"
+          test -s "${wrtdir}/files/lib/firmware/brcm/brcmfmac43455-sdio.txt"
         '
 
     - name: 压缩编译目录
