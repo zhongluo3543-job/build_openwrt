@@ -109,12 +109,13 @@ p "准备编译容器"
 . set_env "workdir_host" "/mnt${workdir}"
 . set_env "ffdir" "${workdir}/ffos"
 
-sudo mkdir ${workdir_host} && sudo chown -R runner:runner ${workdir_host}
+sudo mkdir -p ${workdir_host} && sudo chown -R runner:runner ${workdir_host}
 
 # tail -f /dev/null: 保持容器运行
 GH_ENV_DIR=$(dirname "$GITHUB_ENV")
 GH_PATH_DIR=$(dirname "$GITHUB_PATH")
-docker pull ffuqiangg/opbe
+docker image inspect ffuqiangg/opbe:latest >/dev/null 2>&1 || docker pull ffuqiangg/opbe:latest
+docker rm -f opbe >/dev/null 2>&1 || true
 docker run -d --name opbe \
     -v ${workdir_host}:${workdir} \
     -v "$bin_host:/usr/local/bin_host" \
@@ -178,6 +179,7 @@ d '
 '
 
 p "复制仓库到容器内 ${ffdir}"
-cp -r $GITHUB_WORKSPACE ${workdir_host}/ffos
+rm -rf ${workdir_host}/ffos
+cp -r "$GITHUB_WORKSPACE" ${workdir_host}/ffos
 
 p "外部脚本结束"
