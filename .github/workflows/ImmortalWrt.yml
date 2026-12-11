@@ -8,7 +8,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: [self-hosted, Linux, X64, hkhc664174]
+    runs-on: ["self-hosted", "Linux", "X64", "hkhc664174"]
 
     env:
       DEBIAN_FRONTEND: noninteractive
@@ -90,7 +90,7 @@ jobs:
         p "打印剩余空间"
         df -h
 
-    - if: always()
+    - if: ${{ always() }}
       name: 上传日志文件
       uses: actions/upload-artifact@main
       with:
@@ -110,7 +110,7 @@ jobs:
         openwrt_ip: 192.168.1.99
         build_date: ${{ env.build_date }}
 
-    - if: env.build_success == 'true'
+    - if: ${{ env.build_success == 'true' }}
       name: 整理文件
       run: |
         p "将原始固件移动到工作目录"
@@ -128,7 +128,7 @@ jobs:
         p "打印剩余空间"
         df -h
 
-    - if: env.build_success == 'true'
+    - if: ${{ env.build_success == 'true' }}
       name: 上传固件
       uses: actions/upload-artifact@main
       with:
@@ -136,7 +136,7 @@ jobs:
         path: ${{ env.workdir_host }}/artifact/*.zip
         compression-level: 0
 
-    - if: env.build_success == 'true'
+    - if: ${{ env.build_success == 'true' }}
       name: 发布 ImmortalWrt 固件到 GitHub Releases
       uses: ncipollo/release-action@main
       env:
