@@ -1,4 +1,5 @@
 # 注意：此脚本在容器内运行
+set -Eeuo pipefail
 #
 # p: 打印日志
 # clone: git浅克隆，参数1: 分支名 参数2: 仓库地址 参数3: 目标目录
@@ -49,14 +50,21 @@ kernel_version=$(sed -n "s/^LINUX_VERSION-${current_version} = //p" ${wrtdir}/ta
 
 p "下载其它仓库"
 . set_env "otherdir" "${workdir}/other"
-clone master ${immortalwrt_luci_repo} ${otherdir}/imm_luci_ma &
-clone master ${immortalwrt_pkg_repo} ${otherdir}/imm_pkg_ma &
-clone master ${v2ray_geodata_repo} ${otherdir}/v2ray_geodata &
-clone main ${amlogic_repo} ${otherdir}/amlogic &
-clone main ${podman_repo} ${otherdir}/podman &
-clone master ${openwrt_add_repo} ${otherdir}/openwrt-add &
-clone master https://github.com/kenzok8/small ${otherdir}/honk-feed &
-wait && sync
+clone master ${immortalwrt_luci_repo} ${otherdir}/imm_luci_ma & pid1=$!
+clone master ${immortalwrt_pkg_repo} ${otherdir}/imm_pkg_ma & pid2=$!
+clone master ${v2ray_geodata_repo} ${otherdir}/v2ray_geodata & pid3=$!
+clone main ${amlogic_repo} ${otherdir}/amlogic & pid4=$!
+clone main ${podman_repo} ${otherdir}/podman & pid5=$!
+clone master ${openwrt_add_repo} ${otherdir}/openwrt-add & pid6=$!
+clone master https://github.com/kenzok8/small ${otherdir}/honk-feed & pid7=$!
+wait "$pid1"
+wait "$pid2"
+wait "$pid3"
+wait "$pid4"
+wait "$pid5"
+wait "$pid6"
+wait "$pid7"
+sync
 
 p "一些调整"
 p "编译优化"
