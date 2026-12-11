@@ -107,9 +107,10 @@ p "准备编译容器"
 . set_env "workdir_host" "${HOME}/ci"
 . set_env "ffdir" "${workdir}/ffos"
 
+RUNNER_UID="$(id -u)"
+RUNNER_GID="$(id -g)"
 mkdir -p "${workdir_host}"
-# 容器内 runner UID 与宿主机不同，使用可写工作根目录避免 sudo/chown 依赖。
-chmod 0777 "${workdir_host}"
+chmod 0755 "${workdir_host}"
 
 # tail -f /dev/null: 保持容器运行
 GH_ENV_DIR=$(dirname "$GITHUB_ENV")
@@ -122,6 +123,8 @@ docker run -d --name opbe \
     -e PATH="/usr/local/bin_host:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     -e workdir="${workdir}" \
     -e workdir_host="${workdir_host}" \
+    -e HOST_UID="${RUNNER_UID}" \
+    -e HOST_GID="${RUNNER_GID}" \
     -e ffdir="${ffdir}" \
     -e BASH_ENV="${workdir}/ci_env" \
     -w ${workdir} \
@@ -139,11 +142,11 @@ dr '. set_env ffdir "${ffdir}"'
 
 p "确保用户一致并配置 sudo"
 dr "mkdir -p /etc/sudoers.d;"
-dr "groupadd -g 1001 runner || true;"
-dr "useradd -u 1001 -g 1001 -m -s /bin/bash runner;"
+dr 'if ! getent group "${HOST_GID}" >/dev/null; then groupadd -g "${HOST_GID}" runner-host; fi'
+dr 'HOST_GROUP="$(getent group "${HOST_GID}" | cut -d: -f1)"; if id runner >/dev/null 2>&1; then usermod -o -u "${HOST_UID}" -g "${HOST_GROUP}" runner; else useradd -o -u "${HOST_UID}" -g "${HOST_GROUP}" -m -s /bin/bash runner; fi'
 dr "echo 'runner ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/runner;"
 dr "chmod 0440 /etc/sudoers.d/runner;"
-dr "chown -R runner:runner /home/runner"
+dr 'chown -R runner:"${HOST_GID}" /home/runner'
 
 
 p "d 命令已可用"
