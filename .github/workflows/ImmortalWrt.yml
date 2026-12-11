@@ -1,8 +1,7 @@
 name: ImmortalWrt
 
 on:
-  workflow_dispatch:
-
+  workflow_dispatch: {}
 defaults:
   run:
     shell: bash
