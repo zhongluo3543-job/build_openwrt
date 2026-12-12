@@ -208,7 +208,7 @@ p "Bandix 流量监控"
 rm -rf ./package/add/openwrt-bandix ./package/add/luci-app-bandix
 mkdir -p ./package/add
 cp -rf ${otherdir}/openwrt-add/apps/openwrt-bandix/openwrt-bandix ./package/add/openwrt-bandix
-cp -rf ${otherdir}/openwrt-add/apps/luci-app-bandix ./package/add/luci-app-bandix
+cp -rf ${otherdir}/openwrt-add/apps/luci-app-bandix/luci-app-bandix ./package/add/luci-app-bandix
 # 上游 Makefile 的版本占位符为 null，固定到对应的 aarch64 musl 发布版本。
 test -f ./package/add/openwrt-bandix/Makefile
 sed -i \
