@@ -227,6 +227,7 @@ rm -f profiles.json
 
 p "复制自定义文件目录"
 cp -rf ${ffdir}/files ./files
+chmod 0755 ./files/etc/hotplug.d/iface/95-n1-wan-management
 
 p "AP6255 NVRAM 校准文件"
 mkdir -p ./files/lib/firmware/brcm
