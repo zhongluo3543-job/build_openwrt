@@ -1,0 +1,30 @@
+#!/bin/sh
+# Restrict WAN-side management to the directly connected DHCP upstream subnet.
+# OpenWrt iface hotplug variables: ACTION, INTERFACE, DEVICE.
+
+[ "$INTERFACE" = "wan" ] || exit 0
+case "$ACTION" in
+  ifup)
+    dev="${DEVICE:-$(uci -q get network.wan.device)}"
+    subnet=""
+    if [ -n "$dev" ]; then
+      subnet="$(ip -4 route show dev "$dev" scope link 2>/dev/null \
+        | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\/[0-9]+$/ { print $1; exit }')"
+    fi
+    ;;
+  ifdown)
+    subnet=""
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+
+# Fail closed: without a detected connected subnet, permit no WAN source.
+[ -n "$subnet" ] || subnet="0.0.0.0/32"
+uci -q delete firewall.n1_wan_management.src_ip
+uci add_list firewall.n1_wan_management.src_ip="$subnet"
+uci commit firewall
+/etc/init.d/firewall reload >/dev/null 2>&1
+logger -t n1-wan-management "WAN management source restricted to $subnet (action=$ACTION device=${DEVICE:-unknown})"
+exit 0
