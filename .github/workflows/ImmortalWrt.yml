@@ -44,6 +44,7 @@ jobs:
           for item in \
             "CONFIG_PACKAGE_honk=y" \
             "CONFIG_PACKAGE_luci-app-honk=y" \
+            "CONFIG_PACKAGE_luci-theme-argon=y" \
             "CONFIG_PACKAGE_kmod-usb-core=y" \
             "CONFIG_PACKAGE_kmod-usb-net=y" \
             "CONFIG_PACKAGE_kmod-usb-net-asix=y" \
