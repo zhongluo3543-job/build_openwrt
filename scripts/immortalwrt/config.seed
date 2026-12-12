@@ -113,6 +113,10 @@ CONFIG_PACKAGE_kmod-brcmfmac=y
 CONFIG_BRCMFMAC_SDIO=y
 CONFIG_PACKAGE_cypress-firmware-43455-sdio=y
 
+# External USB Ethernet: ASIX AX88179 USB 3.0 Gigabit Ethernet
+CONFIG_PACKAGE_kmod-usb-net=y
+CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
+
 # External USB Wi-Fi: RTL8811CU (RTL8821CU family)
 CONFIG_PACKAGE_kmod-rtw88-8821cu=y
 CONFIG_PACKAGE_rtl8821ce-firmware=y
