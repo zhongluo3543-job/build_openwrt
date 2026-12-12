@@ -44,11 +44,26 @@ jobs:
           for item in \
             "CONFIG_PACKAGE_honk=y" \
             "CONFIG_PACKAGE_luci-app-honk=y" \
+            "CONFIG_PACKAGE_kmod-usb-core=y" \
+            "CONFIG_PACKAGE_kmod-usb-net=y" \
+            "CONFIG_PACKAGE_kmod-usb-net-asix=y" \
+            "CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y" \
+            "CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y" \
+            "CONFIG_PACKAGE_kmod-usb3=y" \
+            "CONFIG_PACKAGE_kmod-usb-xhci-hcd=y" \
             "CONFIG_PACKAGE_kmod-brcmfmac=y" \
+            "CONFIG_PACKAGE_kmod-brcmutil=y" \
+            "CONFIG_PACKAGE_kmod-cfg80211=y" \
+            "CONFIG_PACKAGE_kmod-mac80211=y" \
             "CONFIG_BRCMFMAC_SDIO=y" \
             "CONFIG_PACKAGE_cypress-firmware-43455-sdio=y" \
-            "CONFIG_PACKAGE_kmod-rtw88-8821cu=y" \
-            "CONFIG_PACKAGE_rtl8821ce-firmware=y"; do
+            "CONFIG_PACKAGE_iw=y" \
+            "CONFIG_PACKAGE_iwinfo=y" \
+            "CONFIG_PACKAGE_wireless-regdb=y" \
+            "CONFIG_PACKAGE_wpad-mesh-openssl=y" \
+            "CONFIG_PACKAGE_kmod-rtw88-usb=y" \
+            "CONFIG_PACKAGE_kmod-rtw88-8821c=y" \
+            "CONFIG_PACKAGE_kmod-rtw88-8821cu=y"; do
             grep -qxF "$item" .config || { echo "缺少必需配置: $item" >&2; exit 1; }
           done
           test -s "${wrtdir}/files/lib/firmware/brcm/brcmfmac43455-sdio.txt"
