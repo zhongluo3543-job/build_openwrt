@@ -23,12 +23,11 @@ jobs:
         echo -e "🧵 Available build threads: $(nproc) \n"
         echo -e "💾 Server memory usage: \n$(free -h) \n"
         echo -e "🗃️ Server space usage: \n$(df -hT ${{ github.workspace }}) \n"
-        echo -e "📦 Docker resources (if available): \n$(docker info --format 'CPUs={{.NCPU}} Memory={{.MemTotal}}' 2>/dev/null || true) \n"
 
     - name: 检出代码
       uses: actions/checkout@v6
 
-    - name: 准备容器 ( init.sh )
+    - name: 准备原生编译环境 ( init.sh )
       run: bash scripts/init.sh
 
     - name: 准备源码 ( prepare.sh )
