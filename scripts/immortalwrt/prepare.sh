@@ -204,14 +204,19 @@ p "Nlbw 带宽监控"
 sed -i 's/services/network/g' ./feeds/luci/applications/luci-app-nlbwmon/root/usr/share/luci/menu.d/luci-app-nlbwmon.json
 sed -i 's/services/network/g' ./feeds/luci/applications/luci-app-nlbwmon/htdocs/luci-static/resources/view/nlbw/config.js
 p "Bandix 流量监控"
-cp -rf ${otherdir}/openwrt-add/apps/{openwrt-bandix,luci-app-bandix} ./package/add/
-# Upstream OpenWrt-Add currently leaves Bandix version placeholders as "null".
-# Pin the matching published aarch64 musl release so the source archive URL is valid.
+# OpenWrt-Add 将 Bandix 源码包放在 apps/openwrt-bandix/openwrt-bandix/ 二级目录。
+rm -rf ./package/add/openwrt-bandix ./package/add/luci-app-bandix
+mkdir -p ./package/add
+cp -rf ${otherdir}/openwrt-add/apps/openwrt-bandix/openwrt-bandix ./package/add/openwrt-bandix
+cp -rf ${otherdir}/openwrt-add/apps/luci-app-bandix ./package/add/luci-app-bandix
+# 上游 Makefile 的版本占位符为 null，固定到对应的 aarch64 musl 发布版本。
+test -f ./package/add/openwrt-bandix/Makefile
 sed -i \
   -e "s/^PKG_VERSION:=null$/PKG_VERSION:=0.12.12/" \
   -e "s/^RUST_BANDIX_VERSION:=null$/RUST_BANDIX_VERSION:=0.12.12/" \
-  -e "s/PKG_HASH:=skip/PKG_HASH:=9d3c0266e966b879dd5a1a4471fc5e37925c2d5fb006865e4d4ea53b68d652cc/" \
+  -e "s/PKG_HASH:=skip/PKG_HASH:=9d3c0266e966b879dd5a1a447fc5e37925c2d5fb006865e4d4ea53b68d652cc/" \
   ./package/add/openwrt-bandix/Makefile
+test -f ./package/add/luci-app-bandix/Makefile
 p "Samba4 网络共享"
 sed -i 's/nas/services/g' ./feeds/luci/applications/luci-app-samba4/root/usr/share/luci/menu.d/luci-app-samba4.json
 p "硬盘休眠"
