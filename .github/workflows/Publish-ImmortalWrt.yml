@@ -1,0 +1,60 @@
+name: Publish existing ImmortalWrt artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "包含已构建固件的 Actions Run ID"
+        required: true
+        default: "48934185984"
+        type: string
+      tag:
+        description: "Release 标签"
+        required: true
+        default: "ImmortalWrt-2026.12.12"
+        type: string
+      release_name:
+        description: "Release 标题"
+        required: true
+        default: "ImmortalWrt N1 2026.12.12"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 下载指定构建的 firmware Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.run_id }}
+          path: ./firmware
+
+      - name: 检查固件文件
+        shell: bash
+        run: |
+          set -euo pipefail
+          find ./firmware -maxdepth 2 -type f -printf '%p (%s bytes)\\n'
+          test -n "$(find ./firmware -maxdepth 2 -type f -name '*.zip' -print -quit)"
+
+      - name: 发布到 GitHub Releases
+        uses: ncipollo/release-action@v1
+        with:
+          token: ${{ github.token }}
+          tag: ${{ inputs.tag }}
+          name: ${{ inputs.release_name }}
+          allowUpdates: true
+          replacesArtifacts: true
+          artifacts: ./firmware/*.zip
+          body: |
+            Phicomm N1 (Amlogic S905D) ImmortalWrt 固件。
+
+            固件版本：25.12.2
+            内核版本：6.12.103
+            构建日期：2026.12.12
