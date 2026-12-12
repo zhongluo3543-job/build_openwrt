@@ -42,8 +42,8 @@ else
   echo "未发现无线设备，跳过默认 Wi-Fi 配置" >&2
 fi
 
-# --- WAN 同网段管理：仅允许私有地址段访问 LuCI / SSH ---
-# 不开放 WAN 全部入站；允许来自 RFC1918 私有网段的 TCP 22/80/443。
+# --- WAN 同网段管理：仅允许 DHCP 检测到的上级直连子网访问 LuCI / SSH ---
+# 不开放 WAN 全部入站；hotplug 脚本会在 WAN DHCP 成功后写入精确网段。
 uci -q delete dropbear.@dropbear[0].Interface
 uci set firewall.n1_wan_management='rule'
 uci set firewall.n1_wan_management.name='Allow-WAN-Management-From-Private-Networks'
@@ -61,7 +61,7 @@ uci set luci.main.mediaurlbase='/luci-static/argon'
 uci commit luci
 
 # --- Dropbear ---
-uci set dropbear.@dropbear[0].Interface='lan'
+uci -q delete dropbear.@dropbear[0].Interface
 uci commit dropbear
 
 # --- nginx 设置 ---
