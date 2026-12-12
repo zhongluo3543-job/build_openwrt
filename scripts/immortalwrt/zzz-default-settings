@@ -10,6 +10,57 @@ sed -i 's/root:::0:99999:7:::/root:$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.:0:0:99999:
 # --- 调整 Emmc 分区大小 ---
 sed -e 's/^ROOT1=.*/ROOT1="1024"/' -e 's/^ROOT2=.*/ROOT2="1024"/' -i /usr/sbin/openwrt-install-amlogic
 
+# --- N1 默认网络：eth0 WAN DHCP，eth1 LAN --- 
+uci set network.wan='interface'
+uci set network.wan.device='eth0'
+uci set network.wan.proto='dhcp'
+uci set network.lan.device='eth1'
+uci set network.lan.proto='static'
+uci set network.lan.ipaddr='192.168.3.1'
+uci set network.lan.netmask='255.255.255.0'
+uci commit network
+
+# --- N1 默认无线：优先启用板载 AP6255，无线热点 N1 ---
+# 首次启动时若无线配置尚未生成，先生成无线设备配置。
+[ -s /etc/config/wireless ] || wifi config
+radio="$(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p' | head -n 1)"
+if [ -n "$radio" ]; then
+  uci set "wireless.$radio.disabled=0"
+  iface="$(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p' | head -n 1)"
+  if [ -z "$iface" ]; then
+    iface="$(uci add wireless wifi-iface)"
+    uci set "wireless.$iface.device=$radio"
+  fi
+  uci set "wireless.$iface.mode=ap"
+  uci set "wireless.$iface.network=lan"
+  uci set "wireless.$iface.ssid=N1"
+  uci set "wireless.$iface.encryption=psk2"
+  uci set "wireless.$iface.key=00830083"
+  uci set "wireless.$iface.disabled=0"
+  uci commit wireless
+else
+  echo "未发现无线设备，跳过默认 Wi-Fi 配置" >&2
+fi
+
+# --- WAN 同网段管理：仅允许私有地址段访问 LuCI / SSH ---
+# 不开放 WAN 全部入站；允许来自 RFC1918 私有网段的 TCP 22/80/443。
+uci -q delete dropbear.@dropbear[0].Interface
+uci set firewall.n1_wan_management='rule'
+uci set firewall.n1_wan_management.name='Allow-WAN-Management-From-Private-Networks'
+uci set firewall.n1_wan_management.src='wan'
+uci set firewall.n1_wan_management.proto='tcp'
+uci set firewall.n1_wan_management.dest_port='22 80 443'
+uci set firewall.n1_wan_management.target='ACCEPT'
+uci -q delete firewall.n1_wan_management.src_ip
+uci add_list firewall.n1_wan_management.src_ip='10.0.0.0/8'
+uci add_list firewall.n1_wan_management.src_ip='172.16.0.0/12'
+uci add_list firewall.n1_wan_management.src_ip='192.168.0.0/16'
+uci commit firewall
+
+# --- LuCI 默认主题：Argon ---
+uci set luci.main.mediaurlbase='/luci-static/argon'
+uci commit luci
+
 # --- Dropbear ---
 uci set dropbear.@dropbear[0].Interface='lan'
 uci commit dropbear
