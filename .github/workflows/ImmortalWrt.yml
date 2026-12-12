@@ -8,7 +8,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: ["self-hosted", "Linux", "X64", "hkhc664174"]
+    runs-on: "ubuntu-24.04"
 
     env:
       DEBIAN_FRONTEND: noninteractive
