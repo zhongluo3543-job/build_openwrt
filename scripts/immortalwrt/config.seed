@@ -108,19 +108,53 @@ CONFIG_PACKAGE_luci-app-vlmcsd=y
 CONFIG_PACKAGE_honk=y
 CONFIG_PACKAGE_luci-app-honk=y
 
+# USB host and Ethernet adapters
+CONFIG_PACKAGE_kmod-usb-common=y
+CONFIG_PACKAGE_kmod-usb-core=y
+CONFIG_PACKAGE_kmod-usb2=y
+CONFIG_PACKAGE_kmod-usb3=y
+CONFIG_PACKAGE_kmod-usb-xhci-hcd=y
+CONFIG_PACKAGE_kmod-usb-ehci=y
+CONFIG_PACKAGE_kmod-usb-ohci=y
+CONFIG_PACKAGE_kmod-usb-net=y
+CONFIG_PACKAGE_kmod-mii=y
+CONFIG_PACKAGE_kmod-libphy=y
+
+# USB Ethernet: ASIX AX88179 / common CDC and Realtek adapters
+CONFIG_PACKAGE_kmod-usb-net-asix=y
+CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
+CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
+CONFIG_PACKAGE_kmod-usb-net-rndis=y
+CONFIG_PACKAGE_kmod-usb-net-rtl8150=y
+CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
+CONFIG_PACKAGE_kmod-usb-net-smsc75xx=y
+CONFIG_PACKAGE_kmod-usb-net-smsc95xx=y
+CONFIG_PACKAGE_usbids=y
+CONFIG_PACKAGE_usbutils=y
+
 # N1 internal Wi-Fi: AP6255 / BCM43455 SDIO
 CONFIG_PACKAGE_kmod-brcmfmac=y
+CONFIG_PACKAGE_kmod-brcmutil=y
+CONFIG_PACKAGE_kmod-cfg80211=y
+CONFIG_PACKAGE_kmod-mac80211=y
 CONFIG_BRCMFMAC_SDIO=y
 CONFIG_PACKAGE_cypress-firmware-43455-sdio=y
 
-# External USB Ethernet: ASIX AX88179 USB 3.0 Gigabit Ethernet
-CONFIG_PACKAGE_kmod-usb-net=y
-CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
+# Wi-Fi userspace and regulatory database
+CONFIG_PACKAGE_wifi-scripts=y
+CONFIG_PACKAGE_wireless-regdb=y
+CONFIG_PACKAGE_iw=y
+CONFIG_PACKAGE_iwinfo=y
+CONFIG_PACKAGE_hostapd-common=y
+CONFIG_PACKAGE_wpad-mesh-openssl=y
 
-# External USB Wi-Fi: RTL8811CU (RTL8821CU family)
+# External USB Wi-Fi: RTL8811CU / RTL8821CU
+CONFIG_PACKAGE_kmod-rtw88=y
+CONFIG_PACKAGE_kmod-rtw88-usb=y
+CONFIG_PACKAGE_kmod-rtw88-8821c=y
 CONFIG_PACKAGE_kmod-rtw88-8821cu=y
-CONFIG_PACKAGE_rtl8821ce-firmware=y
-CONFIG_PACKAGE_kmod-usb-core=y
 
 # diskman
 CONFIG_PACKAGE_luci-app-diskman=y
