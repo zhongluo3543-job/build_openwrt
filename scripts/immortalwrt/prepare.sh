@@ -1,11 +1,11 @@
-# 注意：此脚本在容器内运行
+# 注意：此脚本直接在 GitHub Actions Runner 宿主机运行（原生编译，不使用 Docker）
 set -Eeuo pipefail
 #
 # p: 打印日志
 # clone: git浅克隆，参数1: 分支名 参数2: 仓库地址 参数3: 目标目录
 # set_env: 设置环境变量，参数1: 变量名 参数2: 变量值
 #
-# 运行到这个脚本时依赖已安装；${workdir} 和 ${ffdir} 已设置
+# 运行到这个脚本时原生编译依赖已安装；${workdir} 和 ${ffdir} 已设置
 #
 
 p "配置 git"
@@ -254,4 +254,4 @@ rm -rf ${otherdir}
 find ./ -name *.orig | xargs rm -f
 find ./ -name *.rej | xargs rm -f
 
-p "容器内脚本结束"
+p "原生源码准备脚本结束"
