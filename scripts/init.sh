@@ -1,188 +1,83 @@
-echo "创建快捷命令"
-bin_host="${HOME}/bin_host"
-mkdir -p $bin_host
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-# --- 1. 定义 set_env (负责生产变量) ---
-# 注意：这里使用 'EOF' 防止展开，逻辑更加纯粹
-cat <<'EOF' > $bin_host/set_env
-#!/bin/bash
-# 这里的路径是容器内的视角
-SYNC_FILE="${workdir}/.env_sync"
-CI_ENV_FILE="${workdir}/ci_env"
+p() { echo "    >> $*"; }
 
-p "set_env: $1 = $2"
-export "$1"="$2"
+p "安装 ImmortalWrt 原生编译依赖"
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  build-essential clang flex bison g++ gawk gcc-multilib gettext git \
+  libncurses-dev libssl-dev zlib1g-dev libelf-dev libzstd-dev \
+  python3 python3-dev python3-setuptools python3-yaml python3-pyelftools \
+  rsync swig time unzip 7zip wget curl jq zstd file ccache \
+  device-tree-compiler xsltproc
+sudo apt-get clean
+sudo rm -rf /var/lib/apt/lists/*
 
-# 1. 写入容器内持久化文件 (仅当目录存在且可写时)
-# 宿主机运行时，/ci 目录不存在，这里会自动跳过，不报错
-if [ -n "$workdir" ] && [ -d "$workdir" ]; then
-    # 确保能写入 ci_env
-    if [ -w "$workdir" ] || [ -w "$CI_ENV_FILE" ]; then
-        echo "export $1=\"$2\"" >> "$CI_ENV_FILE"
-    fi
+p "初始化原生编译目录"
+workdir_host="${HOME}/ci"
+workdir="${workdir_host}"
+ffdir="${workdir}/ffos"
+mkdir -p "${workdir_host}"
+rm -rf "${ffdir}"
+mkdir -p "${ffdir}"
+cp -a "${GITHUB_WORKSPACE}/." "${ffdir}/"
 
-    # 2. 写入同步文件 (这是自动化的关键)
-    echo "$1=$2" >> "$SYNC_FILE"
+{
+  echo "workdir=${workdir}"
+  echo "workdir_host=${workdir_host}"
+  echo "ffdir=${ffdir}"
+} >> "${GITHUB_ENV}"
 
-    # 无论当前是 root 还是 runner，都将文件权限放开为 666 (rw-rw-rw-)
-    # 这样宿主机脚本（runner用户）才有权限清空它
-    chmod 666 "$SYNC_FILE" 2>/dev/null || true
-fi
+p "创建原生执行辅助命令"
+bin_host="${RUNNER_TEMP}/immortalwrt-bin"
+mkdir -p "${bin_host}"
 
-# 3. 兼容逻辑：宿主机 fallback
-# 如果是在宿主机运行，且 GITHUB_ENV 存在，直接写入
-if [ -z "$workdir" ] && [ -n "$GITHUB_ENV" ]; then
-    echo "$1=$2" >> "$GITHUB_ENV"
-fi
-EOF
-
-# --- 2. 定义 p (打印日志，无需改动) ---
-cat <<'EOF' > $bin_host/p
-#!/bin/bash
+cat > "${bin_host}/p" <<'EOF'
+#!/usr/bin/env bash
 echo "    >> $*"
 EOF
 
-# --- 3. 定义 d (Runner 身份执行 + 自动同步变量) ---
-cat <<'EOF' > $bin_host/d
-#!/bin/bash
-p "runner@opbe: $*"
-docker exec -u runner -e BASH_ENV=${workdir}/ci_env opbe bash -c "$*"
-EXIT_CODE=$?
-
-# === 自动化同步逻辑开始 ===
-# 这里的路径是宿主机视角
-HOST_SYNC_FILE="${workdir_host}/.env_sync"
-if [ -f "$HOST_SYNC_FILE" ] && [ -s "$HOST_SYNC_FILE" ]; then
-    # 追加到 GitHub 环境
-    cat "$HOST_SYNC_FILE" >> $GITHUB_ENV
-    # 清空文件，防止重复写入
-    > "$HOST_SYNC_FILE"
+cat > "${bin_host}/set_env" <<'EOF'
+#!/usr/bin/env bash
+set -e
+[ "$#" -eq 2 ] || { echo "set_env <name> <value>" >&2; return 2 2>/dev/null || exit 2; }
+export "$1=$2"
+if [ -n "${GITHUB_ENV:-}" ]; then
+  printf '%s=%s\n' "$1" "$2" >> "$GITHUB_ENV"
 fi
-# === 自动化同步逻辑结束 ===
-
-exit $EXIT_CODE
 EOF
 
-# --- 4. 定义 dr (Root 身份执行 + 自动同步变量) ---
-cat <<'EOF' > $bin_host/dr
-#!/bin/bash
-p "root@opbe: $*"
-docker exec -u root -e BASH_ENV=${workdir}/ci_env opbe bash -c "$*"
-EXIT_CODE=$?
-
-# === 自动化同步逻辑开始 ===
-HOST_SYNC_FILE="${workdir_host}/.env_sync"
-if [ -f "$HOST_SYNC_FILE" ] && [ -s "$HOST_SYNC_FILE" ]; then
-    cat "$HOST_SYNC_FILE" >> $GITHUB_ENV
-    > "$HOST_SYNC_FILE"
-fi
-# === 自动化同步逻辑结束 ===
-
-exit $EXIT_CODE
+cat > "${bin_host}/d" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+bash -c "$*"
 EOF
 
-# --- 5. clone 命令 ---
-cat <<'EOF' > $bin_host/clone
-#!/bin/bash
-if [ $# -lt 2 ]; then
-    echo "用法: clone <branch> <repo_url> <target_dir>" >&2
-    return 1
+cat > "${bin_host}/dr" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+bash -c "$*"
+EOF
+
+cat > "${bin_host}/clone" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [ "$#" -lt 3 ]; then
+  echo "用法: clone <branch> <repo_url> <target_dir>" >&2
+  exit 2
 fi
-p "浅克隆: $2 (branch: $1) $3"
+echo "    >> 浅克隆: $2 (branch: $1) $3"
 git clone -q --filter=blob:none --single-branch -b "$1" "$2" "$3"
 EOF
 
-chmod +x $bin_host/*
-echo "$bin_host" >> $GITHUB_PATH
-export PATH="$bin_host:$PATH"
+chmod 0755 "${bin_host}"/*
+echo "${bin_host}" >> "${GITHUB_PATH}"
+export PATH="${bin_host}:${PATH}"
 
-
-p "打印可用空间"
-df -h
-
-
-
-p "准备编译容器"
-. set_env "workdir" "/ci"  # 必须使用 . set_env ，否则变量不会在当前 shell 生效
-. set_env "workdir_host" "${HOME}/ci"
-. set_env "ffdir" "${workdir}/ffos"
-
-RUNNER_UID="$(id -u)"
-RUNNER_GID="$(id -g)"
-mkdir -p "${workdir_host}"
-chmod 0755 "${workdir_host}"
-
-# tail -f /dev/null: 保持容器运行
-GH_ENV_DIR=$(dirname "$GITHUB_ENV")
-GH_PATH_DIR=$(dirname "$GITHUB_PATH")
-docker image inspect ffuqiangg/opbe:latest >/dev/null 2>&1 || docker pull ffuqiangg/opbe:latest
-docker rm -f opbe >/dev/null 2>&1 || true
-docker run -d --name opbe \
-    -v ${workdir_host}:${workdir} \
-    -v "$bin_host:/usr/local/bin_host" \
-    -e PATH="/usr/local/bin_host:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-    -e workdir="${workdir}" \
-    -e workdir_host="${workdir_host}" \
-    -e HOST_UID="${RUNNER_UID}" \
-    -e HOST_GID="${RUNNER_GID}" \
-    -e ffdir="${ffdir}" \
-    -e BASH_ENV="${workdir}/ci_env" \
-    -w ${workdir} \
-    ffuqiangg/opbe tail -f /dev/null
-
-
-p "初始化容器环境文件"
-# 先创建文件并授权，这样容器内的 set_env 才能写入
-dr "touch ${workdir}/ci_env"
-dr "chmod 777 ${workdir}/ci_env"
-# 将初始变量写入容器的持久化文件，供后续 exec 使用
-dr '. set_env workdir "${workdir}"'
-dr '. set_env workdir_host "${workdir_host}"'
-dr '. set_env ffdir "${ffdir}"'
-
-p "确保用户一致并配置 sudo"
-dr "mkdir -p /etc/sudoers.d;"
-dr 'if ! getent group "${HOST_GID}" >/dev/null; then groupadd -g "${HOST_GID}" runner-host; fi'
-dr 'HOST_GROUP="$(getent group "${HOST_GID}" | cut -d: -f1)"; if id runner >/dev/null 2>&1; then usermod -o -u "${HOST_UID}" -g "${HOST_GROUP}" runner; else useradd -o -u "${HOST_UID}" -g "${HOST_GROUP}" -m -s /bin/bash runner; fi'
-dr "echo 'runner ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/runner;"
-dr "chmod 0440 /etc/sudoers.d/runner;"
-dr 'chown -R runner:"${HOST_GID}" /home/runner'
-
-
-p "d 命令已可用"
-
-p "将常用仓库写入环境变量"
-d '
-    . set_env "openwrt_repo" "https://github.com/openwrt/openwrt"
-    . set_env "openwrt_pkg_repo" "https://github.com/openwrt/packages"
-    . set_env "openwrt_luci_repo" "https://github.com/openwrt/luci"
-    . set_env "immortalwrt_repo" "https://github.com/immortalwrt/immortalwrt"
-    . set_env "immortalwrt_pkg_repo" "https://github.com/immortalwrt/packages"
-    . set_env "immortalwrt_luci_repo" "https://github.com/immortalwrt/luci"
-    . set_env "lede_repo" "https://github.com/coolsnowwolf/lede"
-    . set_env "lede_pkg_repo" "https://github.com/coolsnowwolf/packages"
-    . set_env "lede_luci_repo" "https://github.com/coolsnowwolf/luci"
-    . set_env "istoreos_repo" "https://github.com/istoreos/istoreos"
-    . set_env "lienol_pkg_repo" "https://github.com/Lienol/openwrt-package"
-    . set_env "passwall_luci_repo" "https://github.com/xiaorouji/openwrt-passwall"
-    . set_env "passwall_pkg_repo" "https://github.com/xiaorouji/openwrt-passwall-packages"
-    . set_env "diskman_repo" "https://github.com/lisaac/luci-app-diskman"
-    . set_env "v2ray_geodata_repo" "https://github.com/sbwml/v2ray-geodata"
-    . set_env "nikki_repo" "https://github.com/nikkinikki-org/OpenWrt-nikki"
-    . set_env "momo_repo" "https://github.com/nikkinikki-org/OpenWrt-momo"
-    . set_env "amlogic_repo" "https://github.com/ophub/luci-app-amlogic"
-    . set_env "openwrt_add_repo" "https://github.com/QiuSimons/OpenWrt-Add"
-    . set_env "autocore_arm_repo" "https://github.com/sbwml/autocore-arm"
-    . set_env "homeproxy_repo" "https://github.com/immortalwrt/homeproxy"
-    . set_env "yaof_repo" "https://github.com/QiuSimons/YAOF"
-    . set_env "podman_repo" "https://github.com/Zerogiven-OpenWRT-Packages/luci-app-podman"
-    . set_env "rust_repo" "https://github.com/sbwml/packages_lang_rust"
-    . set_env "node_repo" "https://github.com/sbwml/feeds_packages_lang_node-prebuilt"
-    . set_env "golang_repo" "https://github.com/sbwml/packages_lang_golang"
-'
-
-p "复制仓库到容器内 ${ffdir}"
-rm -rf ${workdir_host}/ffos
-cp -r "$GITHUB_WORKSPACE" ${workdir_host}/ffos
-
-p "外部脚本结束"
+p "检查原生编译环境"
+echo "CPU threads: $(nproc)"
+free -h
+df -h "${workdir_host}"
+echo "Docker is not used; compilation runs directly on the GitHub Actions runner."
+p "原生编译环境准备完成"
