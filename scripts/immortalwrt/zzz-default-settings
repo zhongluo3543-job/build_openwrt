@@ -51,10 +51,9 @@ uci set firewall.n1_wan_management.src='wan'
 uci set firewall.n1_wan_management.proto='tcp'
 uci set firewall.n1_wan_management.dest_port='22 80 443'
 uci set firewall.n1_wan_management.target='ACCEPT'
+# 默认先拒绝 WAN 管理访问；DHCP 获取 WAN 地址后由 hotplug 脚本收紧到实际上级子网。
 uci -q delete firewall.n1_wan_management.src_ip
-uci add_list firewall.n1_wan_management.src_ip='10.0.0.0/8'
-uci add_list firewall.n1_wan_management.src_ip='172.16.0.0/12'
-uci add_list firewall.n1_wan_management.src_ip='192.168.0.0/16'
+uci add_list firewall.n1_wan_management.src_ip='0.0.0.0/32'
 uci commit firewall
 
 # --- LuCI 默认主题：Argon ---
